@@ -64,7 +64,7 @@ public class AuditService {
         var combined = new AuditResult(result.verdict(), findings);
         var candidate = new StoredAudit(callId, hash,
                 advice.enabled() ? "EVENTS_TEXT_MODEL_ADVISORY" : TranscriptScreening.SCOPE,
-                policy.version() + "+text-v1" + advice.versionSuffix(), combined);
+                policy.version() + "+text-v2" + advice.versionSuffix(), combined);
         if (repository.insertIfAbsent(candidate) == 1) return candidate;
         return requireSameRequest(repository.findByCallId(callId).orElseThrow(), hash);
     }

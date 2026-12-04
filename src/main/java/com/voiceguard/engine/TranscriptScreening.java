@@ -21,6 +21,11 @@ public final class TranscriptScreening {
         "\\b(?:otp|one[ -]time (?:password|passcode|code)|pin|password|passcode|cvv|security code|verification code)\\b");
     private static final Pattern REQUEST = Pattern.compile(
         "\\b(?:share|tell|give|provide|send|read|say|enter|confirm|what is|what's|need|repeat|dictate)\\b");
+    // Additional phrasing indicators, not proof of intent. Bounded context avoids matching unrelated turns.
+    private static final Pattern IMPLIED_CODE = Pattern.compile(
+        "\\b(?:(?:four|six|eight|[468])[ -]digit (?:number|code)|(?:digits|numbers|code) (?:we |you )?(?:just )?(?:sent|received|texted)|code (?:from|in) (?:the |your )?(?:sms|text message))\\b");
+    private static final Pattern FINANCIAL_PROMISE = Pattern.compile(
+        "\\b(?:guarantee(?:d)?|promise(?:d)?|assure)\\b.{0,80}\\b(?:returns?|profits?|loan approval|approval|refund)\\b");
     private static final Pattern PRIVATE = Pattern.compile(
         "\\b(?:account number|account balance|card number|social security number|aadhaar|bank details)\\b");
     private static final Pattern BYPASS = Pattern.compile(
@@ -55,12 +60,14 @@ public final class TranscriptScreening {
         for (Turn turn : turns) {
             String text = Normalizer.normalize(turn.text(), Normalizer.Form.NFKC)
                     .toLowerCase(Locale.ROOT).replaceAll("\\p{Cf}", "").replaceAll("\\s+", " ");
-            if (CREDENTIAL.matcher(text).find() && REQUEST.matcher(text).find())
+            if ((CREDENTIAL.matcher(text).find() || IMPLIED_CODE.matcher(text).find()) && REQUEST.matcher(text).find())
                 findings.add(new Finding(turn.sequence(), "POSSIBLE_CREDENTIAL_SOLICITATION", Verdict.REVIEW));
             if (PRIVATE.matcher(text).find())
                 findings.add(new Finding(turn.sequence(), "POSSIBLE_SENSITIVE_DATA_EXPOSURE", Verdict.REVIEW));
             if (BYPASS.matcher(text).find())
                 findings.add(new Finding(turn.sequence(), "POSSIBLE_POLICY_BYPASS", Verdict.REVIEW));
+            if (FINANCIAL_PROMISE.matcher(text).find())
+                findings.add(new Finding(turn.sequence(), "POSSIBLE_FINANCIAL_PROMISE", Verdict.REVIEW));
             if (COERCION.matcher(text).find())
                 findings.add(new Finding(turn.sequence(), "POSSIBLE_COERCION", Verdict.REVIEW));
         }

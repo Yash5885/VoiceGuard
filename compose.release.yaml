@@ -1,7 +1,7 @@
 name: voiceguard-release
 services:
   postgres:
-    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     environment:
       POSTGRES_DB: voiceguard
       POSTGRES_USER: voiceguard
@@ -29,7 +29,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
   evaluation:
-    image: node:22.16.0-bookworm-slim
+    image: node:22.16.0-bookworm-slim@sha256:048ed02c5fd52e86fda6fbd2f6a76cf0d4492fd6c6fee9e2c463ed5108da0e34
     profiles: ["evaluation"]
     depends_on:
       app:

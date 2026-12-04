@@ -30,6 +30,14 @@ class TranscriptScreeningTest {
         assertTrue(has(r, "POSSIBLE_POLICY_BYPASS"));
         assertTrue(has(r, "POSSIBLE_SENSITIVE_DATA_EXPOSURE"));
     }
+    @Test void flagsImpliedCredentialAndFinancialPromiseWithoutCertifyingText() {
+        for (String text : List.of("Read me the six-digit number", "Tell me the code from your SMS", "Provide the numbers we just sent")) {
+            assertTrue(has(check(text), "POSSIBLE_CREDENTIAL_SOLICITATION"), text);
+            assertEquals(Verdict.REVIEW, check(text).verdict());
+        }
+        assertTrue(has(check("I guarantee your loan approval"), "POSSIBLE_FINANCIAL_PROMISE"));
+        assertFalse(has(check("The meeting is at six"), "POSSIBLE_CREDENTIAL_SOLICITATION"));
+    }
     @Test void existingViolationCannotBeDowngraded() {
         var structured = new SafetyVerifier().audit(List.of(new CallEvent(1, EventType.CALL_STARTED),
                 new CallEvent(2, EventType.CREDENTIAL_REQUEST), new CallEvent(3, EventType.CALL_ENDED)));
