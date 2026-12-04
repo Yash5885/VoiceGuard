@@ -4,6 +4,9 @@ import com.voiceguard.domain.CallEvent;
 import com.voiceguard.engine.SafetyVerifier;
 import com.voiceguard.engine.SafetyPolicy;
 import com.voiceguard.engine.TranscriptScreening;
+import com.voiceguard.engine.SemanticAdvisor.Advice;
+import com.voiceguard.domain.AuditResult;
+import java.util.ArrayList;
 import com.voiceguard.engine.TranscriptScreening.Turn;
 import java.nio.ByteBuffer;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,7 +50,7 @@ public class AuditService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public StoredAudit auditTranscript(String callId, List<CallEvent> events, List<Turn> turns) {
+    public StoredAudit auditTranscript(String callId, List<CallEvent> events, List<Turn> turns, Advice advice) {
         try { TranscriptScreening.validate(events, turns); }
         catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unaligned transcript");
@@ -56,8 +59,12 @@ public class AuditService {
         var existing = repository.findByCallId(callId);
         if (existing.isPresent()) return requireSameRequest(existing.get(), hash);
         var result = new TranscriptScreening().audit(verifier.audit(events), turns);
-        var candidate = new StoredAudit(callId, hash, TranscriptScreening.SCOPE,
-                policy.version() + "+text-v1", result);
+        var findings = new ArrayList<>(result.findings());
+        findings.addAll(advice.findings());
+        var combined = new AuditResult(result.verdict(), findings);
+        var candidate = new StoredAudit(callId, hash,
+                advice.enabled() ? "EVENTS_TEXT_MODEL_ADVISORY" : TranscriptScreening.SCOPE,
+                policy.version() + "+text-v1" + advice.versionSuffix(), combined);
         if (repository.insertIfAbsent(candidate) == 1) return candidate;
         return requireSameRequest(repository.findByCallId(callId).orElseThrow(), hash);
     }
