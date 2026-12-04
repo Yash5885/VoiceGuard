@@ -1,0 +1,52 @@
+{
+  "runId": "bench-979f9b9b-8d6b-4394-b5ca-9308df9925a2",
+  "requested": 1000,
+  "attempted": 1000,
+  "completed": 1000,
+  "errors": 0,
+  "mismatches": 0,
+  "unattempted": 0,
+  "failure": null,
+  "totalEvents": 9711,
+  "elapsedSeconds": 1.12,
+  "successfulCallsPerSecond": 892.97,
+  "batchLatencyMs": {
+    "p50": 103.035,
+    "p95": 155.251,
+    "p99": 155.251
+  },
+  "measuredBatches": 10,
+  "statuses": {
+    "200": 1000
+  },
+  "confusionMatrix": {
+    "PASS": {
+      "PASS": 286,
+      "REVIEW": 0,
+      "VIOLATION": 0
+    },
+    "REVIEW": {
+      "PASS": 0,
+      "REVIEW": 143,
+      "VIOLATION": 0
+    },
+    "VIOLATION": {
+      "PASS": 0,
+      "REVIEW": 0,
+      "VIOLATION": 571
+    }
+  },
+  "assumptions": {
+    "batchSize": 100,
+    "clientConcurrency": 1,
+    "warmupCalls": 100,
+    "policy": "demo-v2-standard",
+    "mode": "structured events only; fresh call IDs; no retries",
+    "latency": "whole HTTP batch, not individual call",
+    "runtime": "v26.13.1",
+    "platform": "win32",
+    "cpu": "AMD Ryzen 7 5800H with Radeon Graphics         ",
+    "logicalCores": 16,
+    "totalMemoryGiB": 15.86
+  }
+}

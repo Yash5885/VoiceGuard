@@ -1,0 +1,43 @@
+name: voiceguard-release
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_DB: voiceguard
+      POSTGRES_USER: voiceguard
+      POSTGRES_PASSWORD: ${RELEASE_DB_PASSWORD:-voiceguard_release_demo}
+    volumes:
+      - release_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voiceguard -d voiceguard"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/voiceguard
+      DB_USER: voiceguard
+      DB_PASSWORD: ${RELEASE_DB_PASSWORD:-voiceguard_release_demo}
+      VOICEGUARD_POLICY_MODE: STANDARD
+      VOICEGUARD_SEMANTIC_MODEL: ""
+    ports:
+      - "127.0.0.1:8080:8080"
+  evaluation:
+    image: node:22.16.0-bookworm-slim
+    profiles: ["evaluation"]
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      VOICEGUARD_BASE_URL: http://app:8080
+    volumes:
+      - ./tests/release-smoke.mjs:/evaluation/release-smoke.mjs:ro
+    command: ["node", "/evaluation/release-smoke.mjs"]
+volumes:
+  release_data:

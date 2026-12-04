@@ -1,0 +1,11 @@
+.git
+.vscode
+.idea
+target
+frontend/node_modules
+frontend/dist
+.env
+.env.*
+**/*.log
+**/*.zip
+benchmark-*.json
