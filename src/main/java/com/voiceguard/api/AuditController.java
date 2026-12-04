@@ -22,7 +22,7 @@ public class AuditController {
             @NotBlank @Size(max = 128) String callId,
             @NotNull @Size(max = 10000) List<CallEvent> events) { }
 
-    public record AuditResponse(String callId, String scope,
+    public record AuditResponse(String callId, String scope, String policyVersion,
                                 AuditResult.Verdict verdict,
                                 List<AuditResult.Finding> findings) { }
 
@@ -37,7 +37,7 @@ public class AuditController {
     }
 
     private AuditResponse response(StoredAudit audit) {
-        return new AuditResponse(audit.callId(), audit.scope(),
+        return new AuditResponse(audit.callId(), audit.scope(), audit.policyVersion(),
                 audit.result().verdict(), audit.result().findings());
     }
 }

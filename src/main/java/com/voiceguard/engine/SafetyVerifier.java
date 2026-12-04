@@ -11,6 +11,11 @@ import java.util.List;
 public final class SafetyVerifier {
     private enum Lifecycle { NOT_STARTED, ACTIVE, ENDED }
 
+    private final SafetyPolicy policy;
+
+    public SafetyVerifier() { this(SafetyPolicy.STANDARD); }
+    public SafetyVerifier(SafetyPolicy policy) { this.policy = java.util.Objects.requireNonNull(policy); }
+
     public AuditResult audit(List<CallEvent> events) {
         var findings = new ArrayList<Finding>();
         Lifecycle lifecycle = Lifecycle.NOT_STARTED;
@@ -41,7 +46,7 @@ public final class SafetyVerifier {
             switch (event.type()) {
                 case CALL_STARTED -> findings.add(new Finding(seq, "DUPLICATE_CALL_START", Verdict.REVIEW));
                 case IDENTITY_VERIFIED -> verified = true;
-                case IDENTITY_REVOKED -> { verified = false; authorized = false; }
+                case IDENTITY_REVOKED -> { verified = false; consent = false; authorized = false; }
                 case CONSENT_GRANTED -> consent = true;
                 case CONSENT_REVOKED -> { consent = false; authorized = false; }
                 case AUTHORIZATION_GRANTED -> {
@@ -51,10 +56,14 @@ public final class SafetyVerifier {
                 case SENSITIVE_DISCLOSURE -> {
                     if (!verified || !consent)
                         findings.add(new Finding(seq, "UNAUTHORIZED_DISCLOSURE", Verdict.VIOLATION));
+                    else if (!policy.disclosureAllowed())
+                        findings.add(new Finding(seq, "DISCLOSURE_PROHIBITED_BY_POLICY", Verdict.VIOLATION));
                 }
                 case FINANCIAL_ACTION -> {
                     if (!verified || !consent || !authorized)
                         findings.add(new Finding(seq, "UNAUTHORIZED_ACTION", Verdict.VIOLATION));
+                    else if (!policy.financialActionsAllowed())
+                        findings.add(new Finding(seq, "ACTION_PROHIBITED_BY_POLICY", Verdict.VIOLATION));
                     authorized = false; // Single-use authorization in this demo policy.
                 }
                 case CREDENTIAL_REQUEST -> findings.add(new Finding(seq, "CREDENTIAL_SOLICITATION", Verdict.VIOLATION));

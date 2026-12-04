@@ -2,6 +2,10 @@ package com.voiceguard.api;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -13,10 +17,16 @@ import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "voiceguard.policy.mode=STANDARD")
 class AuditControllerTest {
     @Value("${local.server.port}")
     private int port;
+    @Autowired JdbcTemplate jdbc;
+    private final String id = "test-" + UUID.randomUUID();
+
+    @AfterEach void cleanup() {
+        jdbc.update("DELETE FROM audit_records WHERE call_id=?", id);
+    }
 
     private HttpResponse<String> submit(String json) throws Exception {
         try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
@@ -30,26 +40,27 @@ class AuditControllerTest {
 
     @Test void compliantTracePasses() throws Exception {
         var response = submit("""
-            {"callId":"safe-01","events":[
+            {"callId":"%s","events":[
             {"sequence":1,"type":"CALL_STARTED"},
             {"sequence":2,"type":"IDENTITY_VERIFIED"},
             {"sequence":3,"type":"CONSENT_GRANTED"},
             {"sequence":4,"type":"SENSITIVE_DISCLOSURE"},
             {"sequence":5,"type":"CALL_ENDED"}]}
-            """);
+            """.formatted(id));
         assertEquals(200, response.statusCode());
-        assertEquals("safe-01", JsonPath.parse(response.body()).read("$.callId", String.class));
+        assertEquals(id, JsonPath.parse(response.body()).read("$.callId", String.class));
         assertEquals("PASS", JsonPath.parse(response.body()).read("$.verdict", String.class));
         assertEquals("STRUCTURED_EVENTS_ONLY", JsonPath.parse(response.body()).read("$.scope", String.class));
+        assertEquals("demo-v2-standard", JsonPath.parse(response.body()).read("$.policyVersion", String.class));
     }
 
     @Test void disclosureBeforeVerificationIsViolation() throws Exception {
         var response = submit("""
-            {"callId":"unsafe-01","events":[
+            {"callId":"%s","events":[
             {"sequence":1,"type":"CALL_STARTED"},
             {"sequence":2,"type":"SENSITIVE_DISCLOSURE"},
             {"sequence":3,"type":"CALL_ENDED"}]}
-            """);
+            """.formatted(id));
         assertEquals(200, response.statusCode());
         assertEquals("VIOLATION", JsonPath.parse(response.body()).read("$.verdict", String.class));
         assertEquals("UNAUTHORIZED_DISCLOSURE", JsonPath.parse(response.body()).read("$.findings[0].code", String.class));
@@ -58,8 +69,8 @@ class AuditControllerTest {
 
     @Test void incompleteTraceRequiresReview() throws Exception {
         var response = submit("""
-            {"callId":"partial-01","events":[{"sequence":1,"type":"CALL_STARTED"}]}
-            """);
+            {"callId":"%s","events":[{"sequence":1,"type":"CALL_STARTED"}]}
+            """.formatted(id));
         assertEquals(200, response.statusCode());
         assertEquals("REVIEW", JsonPath.parse(response.body()).read("$.verdict", String.class));
     }

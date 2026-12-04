@@ -2,6 +2,8 @@ package com.voiceguard.service;
 
 import com.voiceguard.domain.CallEvent;
 import com.voiceguard.engine.SafetyVerifier;
+import com.voiceguard.engine.SafetyPolicy;
+import org.springframework.beans.factory.annotation.Value;
 import com.voiceguard.persistence.AuditRepository;
 import com.voiceguard.persistence.AuditRepository.StoredAudit;
 import org.springframework.http.HttpStatus;
@@ -18,19 +20,24 @@ import java.util.List;
 
 @Service
 public class AuditService {
-    public static final String POLICY_VERSION = "demo-v1";
     public static final String SCOPE = "STRUCTURED_EVENTS_ONLY";
-    private final SafetyVerifier verifier = new SafetyVerifier();
+    private final SafetyVerifier verifier;
+    private final SafetyPolicy policy;
     private final AuditRepository repository;
 
-    public AuditService(AuditRepository repository) { this.repository = repository; }
+    public AuditService(AuditRepository repository,
+                        @Value("${voiceguard.policy.mode:STANDARD}") String mode) {
+        this.repository = repository;
+        this.policy = SafetyPolicy.valueOf(mode);
+        this.verifier = new SafetyVerifier(policy);
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public StoredAudit audit(String callId, List<CallEvent> events) {
         String hash = hashEvents(events);
         var existing = repository.findByCallId(callId);
         if (existing.isPresent()) return requireSameRequest(existing.get(), hash);
-        var candidate = new StoredAudit(callId, hash, SCOPE, POLICY_VERSION, verifier.audit(events));
+        var candidate = new StoredAudit(callId, hash, SCOPE, policy.version(), verifier.audit(events));
         if (repository.insertIfAbsent(candidate) == 1) return candidate;
         // A concurrent transaction won the insert. READ COMMITTED sees its committed row.
         return requireSameRequest(repository.findByCallId(callId).orElseThrow(), hash);
