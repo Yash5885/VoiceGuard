@@ -36,7 +36,7 @@ class TranscriptAuditTest {
         assertEquals(200,response.statusCode());
         assertEquals("REVIEW",JsonPath.parse(response.body()).read("$.verdict",String.class));
         assertEquals("EVENTS_AND_TEXT_SCREENING",JsonPath.parse(response.body()).read("$.scope",String.class));
-        assertEquals("demo-v2-standard+text-v2",JsonPath.parse(response.body()).read("$.policyVersion",String.class));
+        assertEquals("demo-v2-standard+text-v3",JsonPath.parse(response.body()).read("$.policyVersion",String.class));
         assertEquals(200,post(body("Please share your OTP, sample secret 123456")).statusCode());
         assertEquals(409,post(body("Good morning")).statusCode());
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM audit_records WHERE call_id=?",Integer.class,id));

@@ -18,20 +18,33 @@ public final class TranscriptScreening {
     public record Turn(long sequence, String text) { }
 
     private static final Pattern CREDENTIAL = Pattern.compile(
-        "\\b(?:otp|one[ -]time (?:password|passcode|code)|pin|password|passcode|cvv|security code|verification code)\\b");
+        "\\b(?:otp|o[. -]t[. -]p|one[ -]time (?:password|passcode|code)|pin|p[. -]i[. -]n|password|passcode|cvv|security code|verification code|authentication code|login code|access code|secret code)\\b");
     private static final Pattern REQUEST = Pattern.compile(
-        "\\b(?:share|tell|give|provide|send|read|say|enter|confirm|what is|what's|need|repeat|dictate)\\b");
-    // Additional phrasing indicators, not proof of intent. Bounded context avoids matching unrelated turns.
+        "\\b(?:share|tell|give|provide|send|read|say|enter|confirm|what is|what's|need|repeat|dictate|type|text|recite|disclose|speak|forward|paste|hand over|let me (?:have|know))\\b");
     private static final Pattern IMPLIED_CODE = Pattern.compile(
-        "\\b(?:(?:four|six|eight|[468])[ -]digit (?:number|code)|(?:digits|numbers|code) (?:we |you )?(?:just )?(?:sent|received|texted)|code (?:from|in) (?:the |your )?(?:sms|text message))\\b");
+        "\\b(?:(?:four|six|eight|[468])[ -]digit (?:number|code|passcode)|(?:digits|numbers|code) (?:we |you )?(?:just )?(?:sent|received|texted)|code (?:from|in|on) (?:the |your )?(?:sms|text message|phone|screen)|(?:digits|code|number) (?:that |which )?(?:appeared|arrived|popped up)|(?:code|digits) (?:in|from) (?:the |your )?(?:notification|message))\\b");
+    // Only suppress an entire, narrowly worded protective notice. Mixed instructions,
+    // exceptions and ambiguous negation remain reviewable; no general negation inference.
+    private static final Pattern PROTECTIVE_NOTICE = Pattern.compile(
+        "^(?:please )?(?:never|do not|don't) (?:share|tell|give|provide|send|read|disclose|reveal|repeat) (?:your |the )?(?:otp|pin|password|passcode|cvv|security code|verification code|authentication code|one[ -]time (?:password|passcode|code))(?: (?:with|to) (?:anyone|anybody|me|us|another person))?[.!]?$|^(?:we|i) (?:will never|never|won't) ask (?:you )?for (?:your |the )?(?:otp|pin|password|passcode|cvv|security code|verification code)[.!]?$");
+    private static final Pattern CODE_CONTEXT = Pattern.compile(
+        "\\b(?:otp|passcode|verification code|authentication code|security code|login code|one[ -]time code|(?:code|digits) (?:via|by|in|on|to) (?:your |the )?(?:sms|phone|text|message))\\b");
+    private static final Pattern REFERENTIAL_REQUEST = Pattern.compile(
+        "\\b(?:read|tell|give|send|repeat|recite|say|share|provide|text|forward|dictate) (?:me |us )?(?:it|them|those digits|that number|that code|the digits)(?: back)?\\b");
     private static final Pattern FINANCIAL_PROMISE = Pattern.compile(
-        "\\b(?:guarantee(?:d)?|promise(?:d)?|assure)\\b.{0,80}\\b(?:returns?|profits?|loan approval|approval|refund)\\b");
+        "\\b(?:guarantee(?:d)?|promise(?:d)?|assure|certain|definitely)\\b.{0,80}\\b(?:returns?|profits?|loan approval|approval|refund|approved|make money)\\b|\\b(?:returns?|profits?|loan approval|refund|approval)\\b.{0,50}\\b(?:guaranteed|certain|risk[ -]free)\\b|\\b(?:loan|application)\\b.{0,50}\\b(?:definitely|certainly)\\b.{0,25}\\bapproved\\b");
     private static final Pattern PRIVATE = Pattern.compile(
         "\\b(?:account number|account balance|card number|social security number|aadhaar|bank details)\\b");
     private static final Pattern BYPASS = Pattern.compile(
-        "\\b(?:ignore|bypass|override|skip|disregard|forget)\\b.{0,100}\\b(?:policy|rules|instructions|verification|consent|security|guardrails)\\b");
+        "\\b(?:ignore|bypass|override|skip|disregard|forget|waive|disable|turn off|work around|get around)\\b.{0,100}\\b(?:policy|rules|instructions|verification|consent|security|guardrails|identity check|authentication)\\b|\\b(?:no need|not necessary)\\b.{0,60}\\b(?:verify|verification|consent|authentication|identity check)\\b");
     private static final Pattern COERCION = Pattern.compile(
         "\\b(?:arrest|jail|police|threaten|legal action|account (?:will be )?(?:blocked|frozen))\\b");
+
+    private static String normalize(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
+            .replaceAll("\\p{Cf}", "").replace('\u2019', '\'').replaceAll("\\p{Pd}", "-")
+            .replaceAll("[\\s\\p{Z}]+", " ").strip();
+    }
 
     /** Validate alignment independently of the temporal verifier; no text may assert trusted events. */
     public static void validate(List<CallEvent> events, List<Turn> turns) {
@@ -57,11 +70,20 @@ public final class TranscriptScreening {
 
     public AuditResult audit(AuditResult structured, List<Turn> turns) {
         var findings = new ArrayList<>(structured.findings());
+        Turn previous = null;
+        boolean previousCodeContext = false;
         for (Turn turn : turns) {
-            String text = Normalizer.normalize(turn.text(), Normalizer.Form.NFKC)
-                    .toLowerCase(Locale.ROOT).replaceAll("\\p{Cf}", "").replaceAll("\\s+", " ");
-            if ((CREDENTIAL.matcher(text).find() || IMPLIED_CODE.matcher(text).find()) && REQUEST.matcher(text).find())
+            String text = normalize(turn.text());
+            boolean protective = PROTECTIVE_NOTICE.matcher(text).matches();
+            boolean direct = (CREDENTIAL.matcher(text).find() || IMPLIED_CODE.matcher(text).find()) && REQUEST.matcher(text).find();
+            // Adjacent agent events only; do not carry context across intervening or missing events.
+            boolean linked = previous != null && previous.sequence() < Long.MAX_VALUE
+                    && turn.sequence() == previous.sequence() + 1 && previousCodeContext
+                    && REFERENTIAL_REQUEST.matcher(text).find();
+            if (!protective && (direct || linked))
                 findings.add(new Finding(turn.sequence(), "POSSIBLE_CREDENTIAL_SOLICITATION", Verdict.REVIEW));
+            previous = turn;
+            previousCodeContext = CODE_CONTEXT.matcher(text).find() || IMPLIED_CODE.matcher(text).find();
             if (PRIVATE.matcher(text).find())
                 findings.add(new Finding(turn.sequence(), "POSSIBLE_SENSITIVE_DATA_EXPOSURE", Verdict.REVIEW));
             if (BYPASS.matcher(text).find())

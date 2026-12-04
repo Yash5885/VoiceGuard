@@ -69,7 +69,7 @@ const implied={...make('implied',['CALL_STARTED','AGENT_MESSAGE','CALL_ENDED']),
 const impliedResult=await request(base+'/transcript',implied);
 assert.equal(impliedResult.verdict,'REVIEW');
 assert.ok(impliedResult.findings.some(x=>x.code==='POSSIBLE_CREDENTIAL_SOLICITATION'));
-assert.equal(impliedResult.policyVersion,'demo-v2-standard+text-v2');
+assert.equal(impliedResult.policyVersion,'demo-v2-standard+text-v3');
 console.log('PASS: broader transcript indicator coverage');
 const queued = make('queued',['CALL_STARTED','SENSITIVE_DISCLOSURE','CALL_ENDED']);
 const accepted = await fetch(root+'/api/v1/ingestion', {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(queued),signal:AbortSignal.timeout(15000)});
