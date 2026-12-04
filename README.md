@@ -8,22 +8,28 @@ VoiceGuard audits structured call events and optionally screens aligned agent tr
 
 Prerequisite: Docker Desktop (Linux containers) or Docker Engine with Compose v2, running; network access for the initial dependency and image downloads. Port 8080 must be free. From the repository root:
 
+**Linux/macOS:**
+
 ```sh
-docker compose -f compose.release.yaml up --build --abort-on-container-exit --exit-code-from evaluation evaluation
+sh run-evaluation.sh
 ```
 
-This builds the React frontend using `npm ci` and the Spring Boot JAR using the Maven wrapper, starts PostgreSQL and the combined app, then runs the sample-data checks. The evaluator exits nonzero on failure and Compose stops the services. Its separate named volume does not affect the original development database. The cold-build time depends on image and dependency download speed; measure it rather than assuming the three-minute target is achieved.
+**Windows (PowerShell or Command Prompt):**
 
-To open the packaged dashboard after evaluation:
-
-```sh
-docker compose -f compose.release.yaml up -d app
+```powershell
+.\run-evaluation.cmd
 ```
 
-Open http://127.0.0.1:8080 after startup. To stop the release stack without deleting its database:
+The launcher builds the React frontend with `npm ci` and the Spring Boot JAR using the Maven wrapper, starts the isolated PostgreSQL database and application, and runs the sample-data checks in a disposable evaluation container. It exits nonzero on any build, startup or evaluation failure. It deliberately leaves the application and database running for dashboard inspection, avoiding the automatic Compose shutdown hang observed on Windows. The named release volume does not affect the original development database.
+
+Observed local timings: the original cold Compose invocation (including initial downloads and automatic shutdown) passed all five smoke checks but took 229.62 seconds. The revised detached-start and disposable-evaluation sequence passed all five checks in 15.93 seconds with cached images and build layers. These are distinct conditions; cold execution of the revised launcher has not yet been measured, and first-time image/dependency download time varies with network speed. The 180-second cold-start target is not yet verified.
+
+For a source rebuild without cached Docker build layers (base images may already be cached), run `sh run-evaluation.sh --rebuild` or `.\run-evaluation.cmd --rebuild`. The evaluation checks are identical.
+
+Open http://127.0.0.1:8080 after the evaluation. To stop the release stack without deleting its database:
 
 ```sh
-docker compose -f compose.release.yaml down
+docker compose -f compose.release.yaml down --remove-orphans
 ```
 
 ## Local development and tests
