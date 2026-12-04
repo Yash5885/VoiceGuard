@@ -1,0 +1,62 @@
+{
+  "implementationCommit": "0cdd53f",
+  "dateLocal": "2026-12-05",
+  "mode": "six sequential rounds; eight concurrent submitting clients per round; local Docker release stack; no sustained arrival-rate guarantee",
+  "rounds": [
+    {
+      "calls": 200,
+      "concurrentClients": 8,
+      "acceptedMs": 842,
+      "verifiedCompletionMs": 5884,
+      "mismatches": 0,
+      "errors": 0
+    },
+    {
+      "calls": 200,
+      "concurrentClients": 8,
+      "acceptedMs": 607,
+      "verifiedCompletionMs": 5356,
+      "mismatches": 0,
+      "errors": 0
+    },
+    {
+      "calls": 200,
+      "concurrentClients": 8,
+      "acceptedMs": 547,
+      "verifiedCompletionMs": 5652,
+      "mismatches": 0,
+      "errors": 0
+    },
+    {
+      "calls": 200,
+      "concurrentClients": 8,
+      "acceptedMs": 674,
+      "verifiedCompletionMs": 5307,
+      "mismatches": 0,
+      "errors": 0
+    },
+    {
+      "calls": 200,
+      "concurrentClients": 8,
+      "acceptedMs": 551,
+      "verifiedCompletionMs": 5450,
+      "mismatches": 0,
+      "errors": 0
+    },
+    {
+      "calls": 200,
+      "concurrentClients": 8,
+      "acceptedMs": 563,
+      "verifiedCompletionMs": 5400,
+      "mismatches": 0,
+      "errors": 0
+    }
+  ],
+  "aggregate": {
+    "calls": 1200,
+    "sumVerifiedCompletionMs": 33049,
+    "errors": 0,
+    "mismatches": 0,
+    "callsPerSecondExcludingBetweenRoundOverhead": 36.31
+  }
+}
