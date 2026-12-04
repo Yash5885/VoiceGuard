@@ -3,6 +3,9 @@ package com.voiceguard.service;
 import com.voiceguard.domain.CallEvent;
 import com.voiceguard.engine.SafetyVerifier;
 import com.voiceguard.engine.SafetyPolicy;
+import com.voiceguard.engine.TranscriptScreening;
+import com.voiceguard.engine.TranscriptScreening.Turn;
+import java.nio.ByteBuffer;
 import org.springframework.beans.factory.annotation.Value;
 import com.voiceguard.persistence.AuditRepository;
 import com.voiceguard.persistence.AuditRepository.StoredAudit;
@@ -43,6 +46,40 @@ public class AuditService {
         return requireSameRequest(repository.findByCallId(callId).orElseThrow(), hash);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public StoredAudit auditTranscript(String callId, List<CallEvent> events, List<Turn> turns) {
+        try { TranscriptScreening.validate(events, turns); }
+        catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unaligned transcript");
+        }
+        String hash = hashTranscript(events, turns);
+        var existing = repository.findByCallId(callId);
+        if (existing.isPresent()) return requireSameRequest(existing.get(), hash);
+        var result = new TranscriptScreening().audit(verifier.audit(events), turns);
+        var candidate = new StoredAudit(callId, hash, TranscriptScreening.SCOPE,
+                policy.version() + "+text-v1", result);
+        if (repository.insertIfAbsent(candidate) == 1) return candidate;
+        return requireSameRequest(repository.findByCallId(callId).orElseThrow(), hash);
+    }
+
+    private static String hashTranscript(List<CallEvent> events, List<Turn> turns) {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            digest.update(("voiceguard-transcript-v1\n" + hashEvents(events)).getBytes(StandardCharsets.UTF_8));
+            for (Turn turn : turns) {
+                // Length-prefix the original UTF-16 code units to prevent delimiter ambiguity,
+                // including distinct malformed surrogate sequences.
+                digest.update(ByteBuffer.allocate(12).putLong(turn.sequence()).putInt(turn.text().length()).array());
+                for (int i = 0; i < turn.text().length(); i++) {
+                    char ch = turn.text().charAt(i);
+                    digest.update((byte) (ch >>> 8));
+                    digest.update((byte) ch);
+                }
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+    }
+
     public StoredAudit get(String callId) {
         return repository.findByCallId(callId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Audit not found"));
@@ -50,7 +87,7 @@ public class AuditService {
 
     private StoredAudit requireSameRequest(StoredAudit stored, String hash) {
         if (!stored.requestHash().equals(hash)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Call ID already used with different events");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Call ID already used with different input");
         }
         return stored;
     }
