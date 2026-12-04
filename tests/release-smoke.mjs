@@ -71,4 +71,21 @@ assert.equal(impliedResult.verdict,'REVIEW');
 assert.ok(impliedResult.findings.some(x=>x.code==='POSSIBLE_CREDENTIAL_SOLICITATION'));
 assert.equal(impliedResult.policyVersion,'demo-v2-standard+text-v2');
 console.log('PASS: broader transcript indicator coverage');
+const queued = make('queued',['CALL_STARTED','SENSITIVE_DISCLOSURE','CALL_ENDED']);
+const accepted = await fetch(root+'/api/v1/ingestion', {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(queued),signal:AbortSignal.timeout(15000)});
+assert.equal(accepted.status,202);
+const acceptedBody=await accepted.json();
+assert.equal(acceptedBody.state,'PENDING');
+let job;
+for(let i=0;i<60;i++) {
+  job=await request('/api/v1/ingestion/'+queued.callId);
+  if(job.state!=='PENDING')break;
+  await sleep(250);
+}
+assert.equal(job.state,'COMPLETED');
+assert.equal(job.attempts,1);
+assert.equal((await request(base+'/'+queued.callId)).verdict,'VIOLATION');
+assert.equal((await request('/api/v1/ingestion',queued)).state,'COMPLETED');
+await request('/api/v1/ingestion',{...safe,callId:queued.callId},409);
+console.log('PASS: durable queued audit, completion, replay and conflict rejection');
 console.log('RELEASE SMOKE TEST PASSED');

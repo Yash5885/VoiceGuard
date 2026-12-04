@@ -26,6 +26,8 @@ services:
       DB_PASSWORD: ${RELEASE_DB_PASSWORD:-voiceguard_release_demo}
       VOICEGUARD_POLICY_MODE: STANDARD
       VOICEGUARD_SEMANTIC_MODEL: ""
+      VOICEGUARD_INGESTION_WORKER_ENABLED: "true"
+      VOICEGUARD_INGESTION_API_ENABLED: "true"
     ports:
       - "127.0.0.1:8080:8080"
   evaluation:
