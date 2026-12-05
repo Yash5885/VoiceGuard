@@ -1,0 +1,184 @@
+{
+  "implementationCommit": "8e1cf036fc4325f86e91b0b9579d15a602a0fbc1",
+  "dateLocal": "2026-12-05",
+  "environment": {
+    "host": "Windows",
+    "docker": "29.5.2",
+    "compose": "5.1.4",
+    "dockerMemoryGiB": 7.682,
+    "java": "21.0.13.1",
+    "springBoot": "4.1.3",
+    "postgresql": "17.12",
+    "node": "v26.13.1",
+    "modelAdvice": "disabled",
+    "data": "synthetic"
+  },
+  "release": {
+    "applicationBuildNoCache": true,
+    "freshDatabaseVolume": true,
+    "baseImagesAlreadyDownloaded": true,
+    "elapsedSeconds": 66.46,
+    "smokeChecksPassed": 8
+  },
+  "synchronousBatches": [
+    {
+      "runId": "bench-bee03f3e-ad55-4b2a-b01a-2bfa00abd9ba",
+      "requested": 1000,
+      "attempted": 1000,
+      "completed": 1000,
+      "errors": 0,
+      "mismatches": 0,
+      "unattempted": 0,
+      "failure": null,
+      "totalEvents": 9711,
+      "elapsedSeconds": 1.122,
+      "successfulCallsPerSecond": 891.57,
+      "batchLatencyMs": {
+        "p50": 104.115,
+        "p95": 157.786,
+        "p99": 157.786
+      },
+      "measuredBatches": 10,
+      "statuses": {
+        "200": 1000
+      },
+      "confusionMatrix": {
+        "PASS": {
+          "PASS": 286,
+          "REVIEW": 0,
+          "VIOLATION": 0
+        },
+        "REVIEW": {
+          "PASS": 0,
+          "REVIEW": 143,
+          "VIOLATION": 0
+        },
+        "VIOLATION": {
+          "PASS": 0,
+          "REVIEW": 0,
+          "VIOLATION": 571
+        }
+      },
+      "assumptions": {
+        "batchSize": 100,
+        "clientConcurrency": 1,
+        "warmupCalls": 100,
+        "policy": "demo-v2-standard",
+        "mode": "structured events only; fresh call IDs; no retries",
+        "latency": "whole HTTP batch, not individual call",
+        "runtime": "v26.13.1",
+        "platform": "win32",
+        "cpu": "AMD Ryzen 7 5800H with Radeon Graphics         ",
+        "logicalCores": 16,
+        "totalMemoryGiB": 15.86
+      }
+    },
+    {
+      "runId": "bench-118be86e-1244-4d34-870b-a9dad37764b7",
+      "requested": 100000,
+      "attempted": 100000,
+      "completed": 100000,
+      "errors": 0,
+      "mismatches": 0,
+      "unattempted": 0,
+      "failure": null,
+      "totalEvents": 971423,
+      "elapsedSeconds": 77.927,
+      "successfulCallsPerSecond": 1283.25,
+      "batchLatencyMs": {
+        "p50": 76.639,
+        "p95": 88.602,
+        "p99": 110.916
+      },
+      "measuredBatches": 1000,
+      "statuses": {
+        "200": 100000
+      },
+      "confusionMatrix": {
+        "PASS": {
+          "PASS": 28572,
+          "REVIEW": 0,
+          "VIOLATION": 0
+        },
+        "REVIEW": {
+          "PASS": 0,
+          "REVIEW": 14286,
+          "VIOLATION": 0
+        },
+        "VIOLATION": {
+          "PASS": 0,
+          "REVIEW": 0,
+          "VIOLATION": 57142
+        }
+      },
+      "assumptions": {
+        "batchSize": 100,
+        "clientConcurrency": 1,
+        "warmupCalls": 100,
+        "policy": "demo-v2-standard",
+        "mode": "structured events only; fresh call IDs; no retries",
+        "latency": "whole HTTP batch, not individual call",
+        "runtime": "v26.13.1",
+        "platform": "win32",
+        "cpu": "AMD Ryzen 7 5800H with Radeon Graphics         ",
+        "logicalCores": 16,
+        "totalMemoryGiB": 15.86
+      }
+    }
+  ],
+  "durableIngestion": {
+    "rounds": [
+      {
+        "calls": 200,
+        "concurrentClients": 8,
+        "acceptedMs": 985,
+        "verifiedCompletionMs": 5872,
+        "mismatches": 0,
+        "errors": 0
+      },
+      {
+        "calls": 200,
+        "concurrentClients": 8,
+        "acceptedMs": 809,
+        "verifiedCompletionMs": 5806,
+        "mismatches": 0,
+        "errors": 0
+      },
+      {
+        "calls": 200,
+        "concurrentClients": 8,
+        "acceptedMs": 805,
+        "verifiedCompletionMs": 5762,
+        "mismatches": 0,
+        "errors": 0
+      },
+      {
+        "calls": 200,
+        "concurrentClients": 8,
+        "acceptedMs": 828,
+        "verifiedCompletionMs": 6076,
+        "mismatches": 0,
+        "errors": 0
+      },
+      {
+        "calls": 200,
+        "concurrentClients": 8,
+        "acceptedMs": 798,
+        "verifiedCompletionMs": 5669,
+        "mismatches": 0,
+        "errors": 0
+      },
+      {
+        "calls": 200,
+        "concurrentClients": 8,
+        "acceptedMs": 834,
+        "verifiedCompletionMs": 6001,
+        "mismatches": 0,
+        "errors": 0
+      }
+    ],
+    "verifiedCalls": 1200,
+    "summedRoundSeconds": 35.186,
+    "callsPerSecondExcludingBetweenRoundGaps": 34.1
+  }
+}

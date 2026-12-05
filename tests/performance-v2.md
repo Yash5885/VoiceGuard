@@ -1,6 +1,6 @@
-# VoiceGuard: final validation evidence
+# VoiceGuard: baseline before shared call-ID reservations
 
-Measured on 5 December 2026 (IST), implementation `0cdd53f`. Results are local synthetic evaluation, not production certification.
+Measured on 5 December 2026 (IST), implementation `0cdd53f`. These historical results use local synthetic data. See the [submission benchmark results](submission-benchmarks.json) for the measured release with shared call-ID reservations.
 
 ## Environment
 
