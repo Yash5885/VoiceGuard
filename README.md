@@ -1,6 +1,6 @@
 # VoiceGuard
 
-Yubi Engineering Campus Challenge — Problem 4: AI Voice Agent Safety & Invariant Verification.
+Yubi Engineering Campus Challenge - Problem 4: AI Voice Agent Safety & Invariant Verification.
 
 VoiceGuard audits structured call events and screens optional aligned agent transcripts for risk indicators. Its deterministic policy engine, persistent audit workspace, bounded synchronous batch API and durable PostgreSQL ingestion worker support reproducible evaluation. It is an evaluation prototype for synthetic data, not production compliance certification.
 
