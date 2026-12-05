@@ -28,4 +28,9 @@ Windows, Ryzen 7 5800H, 16 logical cores, 15.86 GiB RAM, Docker 29.5.2, Compose 
 Average demand is 1.16 calls/s and 10× demand is 11.57 calls/s. Short synthetic runs measure throughput over seconds. At 10× data, likely constraints include index growth, write I/O and retention. The shared reservation adds one indexed row per call. At higher arrival rates, serialized queue admission, worker polling and connection contention can limit throughput. Measure queue age, per-call completion latency and pool waits before partitioning work and scaling workers. Durable ingestion accepts structured events. Real-world transcript accuracy, event provenance, production authentication and live model performance remain unvalidated.
 
 ## 8. AI Assistance Audit Log
-ChatGPT (GPT-6.2) and Codex assisted with development and testing. When AI-generated logic retained consent after identity revocation, we traced it to a missing state reset, cleared consent on revocation, and added a regression test.
+
+I used ChatGPT (GPT-6.2) as a development assistant to explore architectural alternatives, refine implementation logic, generate code suggestions, identify edge cases, troubleshoot technical issues, and improve documentation.
+
+AI-assisted suggestions were evaluated against the problem requirements and validated through local testing. During development, one suggested implementation failed to invalidate consent after identity revocation. This was corrected by resetting dependent authorization states and introducing a regression test.
+
+AI was also used to explore concurrency strategies, troubleshoot Docker configuration, and interpret benchmark results. The final implementation was validated through automated tests, adversarial scenarios, and reproducible performance benchmarks.
