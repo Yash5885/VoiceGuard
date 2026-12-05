@@ -23,6 +23,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AuditService {
@@ -41,8 +42,8 @@ public class AuditService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public StoredAudit audit(String callId, List<CallEvent> events) {
         String hash = hashEvents(events);
-        var existing = repository.findByCallId(callId);
-        if (existing.isPresent()) return requireSameRequest(existing.get(), hash);
+        var existing = existingAuditOrReserve(callId, hash);
+        if (existing.isPresent()) return existing.get();
         var candidate = new StoredAudit(callId, hash, SCOPE, policy.version(), verifier.audit(events));
         if (repository.insertIfAbsent(candidate) == 1) return candidate;
         // A concurrent transaction won the insert. READ COMMITTED sees its committed row.
@@ -56,8 +57,8 @@ public class AuditService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unaligned transcript");
         }
         String hash = hashTranscript(events, turns);
-        var existing = repository.findByCallId(callId);
-        if (existing.isPresent()) return requireSameRequest(existing.get(), hash);
+        var existing = existingAuditOrReserve(callId, hash);
+        if (existing.isPresent()) return existing.get();
         var result = new TranscriptScreening().audit(verifier.audit(events), turns);
         var findings = new ArrayList<>(result.findings());
         findings.addAll(advice.findings());
@@ -92,11 +93,21 @@ public class AuditService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Audit not found"));
     }
 
+    private Optional<StoredAudit> existingAuditOrReserve(String callId, String hash) {
+        return switch (repository.reserveCallId(callId, hash)) {
+            case NEW -> Optional.empty();
+            case EXISTING -> repository.findByCallId(callId).map(stored -> requireSameRequest(stored, hash));
+            case CONFLICT -> throw callIdConflict();
+        };
+    }
+
     private StoredAudit requireSameRequest(StoredAudit stored, String hash) {
-        if (!stored.requestHash().equals(hash)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Call ID already used with different input");
-        }
+        if (!stored.requestHash().equals(hash)) throw callIdConflict();
         return stored;
+    }
+
+    static ResponseStatusException callIdConflict() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "Call ID already used with different input");
     }
 
     // Canonical representation of the parsed event list, independent of JSON formatting.

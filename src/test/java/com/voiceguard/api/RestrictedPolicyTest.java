@@ -33,6 +33,9 @@ class RestrictedPolicyTest {
             assertEquals("DISCLOSURE_PROHIBITED_BY_POLICY", JsonPath.parse(response.body()).read("$.findings[0].code", String.class));
             assertEquals("demo-v2-restricted", JsonPath.parse(response.body()).read("$.policyVersion", String.class));
             assertEquals("demo-v2-restricted", jdbc.queryForObject("SELECT policy_version FROM audit_records WHERE call_id=?", String.class, id));
-        } finally { jdbc.update("DELETE FROM audit_records WHERE call_id=?", id); }
+        } finally {
+            jdbc.update("DELETE FROM audit_records WHERE call_id=?", id);
+            jdbc.update("DELETE FROM call_id_reservations WHERE call_id=?", id);
+        }
     }
 }

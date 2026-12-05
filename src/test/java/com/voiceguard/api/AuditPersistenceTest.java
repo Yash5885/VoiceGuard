@@ -34,7 +34,10 @@ class AuditPersistenceTest {
     private int count(String id) {
         return jdbc.queryForObject("SELECT count(*) FROM audit_records WHERE call_id=?", Integer.class, id);
     }
-    private void cleanup(String id) { jdbc.update("DELETE FROM audit_records WHERE call_id=?", id); }
+    private void cleanup(String id) {
+        jdbc.update("DELETE FROM audit_records WHERE call_id=?", id);
+        jdbc.update("DELETE FROM call_id_reservations WHERE call_id=?", id);
+    }
     private String id() { return "test-" + UUID.randomUUID(); }
 
     @Test void savesAndRetrievesFindings() throws Exception {

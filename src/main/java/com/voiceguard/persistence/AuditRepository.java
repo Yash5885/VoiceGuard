@@ -8,7 +8,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** Uses PostgreSQL's unique constraint to arbitrate concurrent submissions. */
+/** Persists audit results and the call IDs shared by all audit entry points. */
 @Repository
 public class AuditRepository {
     private final JdbcTemplate jdbc;
@@ -21,6 +21,23 @@ public class AuditRepository {
 
     public record StoredAudit(String callId, String requestHash, String scope,
                               String policyVersion, AuditResult result) { }
+
+    public enum Reservation { NEW, EXISTING, CONFLICT }
+
+    /** Claim an ID in the same transaction as the audit result or queued job. */
+    public Reservation reserveCallId(String callId, String requestHash) {
+        int inserted = jdbc.update("""
+                INSERT INTO call_id_reservations (call_id, request_hash) VALUES (?, ?)
+                ON CONFLICT (call_id) DO NOTHING
+                """, callId, requestHash);
+        if (inserted == 1) return Reservation.NEW;
+
+        // A separate READ COMMITTED statement can see a concurrent winning insert.
+        String storedHash = jdbc.queryForObject("""
+                SELECT request_hash FROM call_id_reservations WHERE call_id = ?
+                """, String.class, callId);
+        return requestHash.equals(storedHash) ? Reservation.EXISTING : Reservation.CONFLICT;
+    }
 
     public int insertIfAbsent(StoredAudit audit) {
         return jdbc.update("""

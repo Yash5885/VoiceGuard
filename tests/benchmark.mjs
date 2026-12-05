@@ -10,7 +10,7 @@ if (!Number.isSafeInteger(count) || count < 1 || count > 1000000) {
   console.error('Call count must be an integer between 1 and 1000000'); process.exit(2);
 }
 const output = process.argv[3] ?? `benchmark-${count}.json`;
-const root = 'http://127.0.0.1:8080';
+const root = process.env.VOICEGUARD_BASE_URL ?? 'http://127.0.0.1:8080';
 const runId = `bench-${randomUUID()}`;
 const batchSize = 100;
 const templates = [

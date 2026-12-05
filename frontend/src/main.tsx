@@ -59,7 +59,32 @@ function App(){const [page,setPage]=useState<Page>('audit');const [mode,setMode]
  const editRows=parsed?.events.map(e=>({type:e.type,text:parsed?.turns?.find(t=>t.sequence===e.sequence)?.text??''}))??[];
  const guidedValid=parsed!==null&&parsed.events.every((e,i)=>e.sequence===i+1&&TYPES.includes(e.type))&&(mode!=='transcript'||(parsed.turns?.length??0)===parsed.events.filter(e=>e.type==='AGENT_MESSAGE').length&&parsed.events.filter(e=>e.type==='AGENT_MESSAGE').every(e=>parsed?.turns?.some(t=>t.sequence===e.sequence)));
  function fresh(){try{const p=JSON.parse(payload);if(mode==='batch')p.calls.forEach((c:Call)=>c.callId=newId());else p.callId=newId();setPayload(pretty(p));reset();}catch{setError('Fix the JSON before generating new IDs.');}}
- async function run(e:React.FormEvent){e.preventDefault();setBusy(true);reset();const start=performance.now();try{const p=JSON.parse(payload);const r=await request<Audit|Batch>(BASE+(mode==='events'?'':'/'+mode),p);setResult(r);setElapsed(performance.now()-start);if(mode!=='batch')setSubmitted(p);void refreshHistory();}catch(e){setError(errorText(e));}finally{setBusy(false);}}
+ async function run(e:React.FormEvent){
+  e.preventDefault();
+  reset();
+  if(mode==='transcript'&&!raw&&guidedValid&&parsed){
+   const turns=parsed.turns??[];
+   if(turns.length===0){
+    setError('Add an Agent message with text before running a transcript audit.');
+    return;
+   }
+   const blankTurn=turns.find(turn=>turn.text.trim()==='');
+   if(blankTurn){
+    setError(`Enter agent text for event ${blankTurn.sequence}.`);
+    return;
+   }
+  }
+  setBusy(true);
+  const start=performance.now();
+  try{
+   const p=JSON.parse(payload);
+   const r=await request<Audit|Batch>(BASE+(mode==='events'?'':'/'+mode),p);
+   setResult(r);
+   setElapsed(performance.now()-start);
+   if(mode!=='batch')setSubmitted(p);
+   void refreshHistory();
+  }catch(e){setError(errorText(e));}finally{setBusy(false);}
+ }
  async function importFile(f:File){try{if(f.size>2_000_000)throw Error('File exceeds 2 MB.');const p=JSON.parse(await f.text());const calls=Array.isArray(p)?p:p.calls;if(Array.isArray(calls)){if(calls.length<1||calls.length>100)throw Error('Import 1–100 calls.');if(calls.some(c=>!c||!Array.isArray(c.events)||c.turns!==undefined))throw Error('Batch accepts structured calls only.');setMode('batch');setPayload(pretty({calls:calls.map(c=>({...c,callId:newId()}))}));}else{if(!p||!Array.isArray(p.events))throw Error('Expected an audit object or array of structured calls.');setMode(Array.isArray(p.turns)?'transcript':'events');setPayload(pretty({...p,callId:newId()}));}setScenario(null);setRaw(true);reset();}catch(e){setError(errorText(e));}finally{if(file.current)file.current.value='';}}
  async function retrieve(id:string){setBusy(true);setSelected(null);setHistoryError('');try{setSelected(await request<Audit>(BASE+'/'+encodeURIComponent(id.trim())));}catch(e){setHistoryError(errorText(e));}finally{setBusy(false);}}
  async function startStream(){setStreaming(true);cancel.current=false;setStreamRows([]);setStreamError('');try{for(let n=0;n<streamGoal&&!cancel.current;n++){const scenarioIndex=[0,1,2,3,4,6,7,8][Math.floor(Math.random()*8)];const s=scenarios[scenarioIndex];const p=sample(scenarioIndex); // Vary benign events without changing the selected invariant.
@@ -71,7 +96,37 @@ function App(){const [page,setPage]=useState<Page>('audit');const [mode,setMode]
  <div className="form-bottom"><p>{mode==='batch'?'Up to 100 calls and 20,000 events per batch.':mode==='transcript'?'Agent text must align with AGENT_MESSAGE events. Text alone cannot certify safety.':'Use JSON for malformed traces. Generate a new call ID before submitting changed input.'}</p><button className="primary" disabled={busy} type="submit">{busy?'Running…':mode==='batch'?'Run batch':'Run audit'} <span>↗</span></button></div></form>{error&&<div className="error" role="alert">{error}</div>}</section><section className="sheet"><div className="sheet-heading"><h2>Audit result</h2>{elapsed!==null&&<span className="quiet mono">{elapsed.toFixed(0)} ms · client</span>}</div>{result?'results' in result?<><div className="summary-line">{result.total} calls · {result.succeeded} processed · {result.failed} failed</div>{result.results.map((r,i)=><details key={i} className="batch-result"><summary><span className="mono">{shortId(r.callId)}</span><Badge value={r.audit?.verdict??`HTTP ${r.status}`}/></summary>{r.audit?<Detail audit={r.audit}/>:<p className="error">{r.error}</p>}</details>)}</>:<Detail audit={result} events={submitted?.events}/>:<div className="empty"><span className="empty-mark">↳</span><h3>{busy?'Checking trace…':'No audit run yet'}</h3><p>Run an audit to inspect its verdict, policy version and event-linked evidence.</p></div>}</section></div></>}
  {page==='history'&&<><div className="page-heading"><div><h1>Audit log</h1><p>Stored audit results for this browser workspace. Refreshing the page preserves this history.</p></div><button className="secondary" onClick={()=>void refreshHistory()}>Refresh ↻</button></div><div className="numbers">{([['Total',history?.counts.total],['Pass',history?.counts.pass],['Review',history?.counts.review],['Violation',history?.counts.violation]]).map(([n,v])=><div key={n}><span>{n}</span><strong>{v??'—'}</strong></div>)}</div><div className="table-tools"><label>Verdict <select value={filter} onChange={e=>{setFilter(e.target.value);void refreshHistory(e.target.value);}}>{['ALL','PASS','REVIEW','VIOLATION'].map(v=><option key={v}>{v}</option>)}</select></label><form onSubmit={e=>{e.preventDefault();void retrieve(lookup);}}><input value={lookup} onChange={e=>setLookup(e.target.value)} placeholder="Full call ID" required maxLength={128}/><button className="secondary" disabled={busy}>Find audit</button></form></div>{historyError&&<div className="error" role="alert">{historyError}</div>}<div className="table-wrap"><table><thead><tr><th>Call ID</th><th>Verdict</th><th>Scope</th><th>Findings</th><th>Created</th><th/></tr></thead><tbody>{history?.rows.map(r=><tr key={r.callId}><td className="mono" title={r.callId}>{shortId(r.callId)}</td><td><Badge value={r.verdict}/></td><td>{scopes[r.scope]??r.scope}</td><td>{r.findingCount}</td><td>{fmtTime(r.createdAt)}</td><td><button className="link" disabled={busy} onClick={()=>void retrieve(r.callId)}>Inspect ↗</button></td></tr>)}</tbody></table>{!history?.rows.length&&<div className="empty compact"><h3>No matching audits</h3><p>Run a call in New audit to create a stored result.</p></div>}</div><p className="quiet">Showing up to 100 most recent matches. Workspace IDs organize synthetic calls; they are not authentication. Custom JSON IDs outside this namespace require direct lookup.</p>{selected&&<section className="sheet inspect"><div className="sheet-heading"><h2>Stored audit</h2><button className="secondary" onClick={()=>setSelected(null)}>Close</button></div><Detail audit={selected}/></section>}</>}
  {page==='stream'&&<><div className="page-heading"><div><h1>Call simulator</h1><p>Send a bounded sequence of synthetic calls through the actual audit API.</p></div></div><div className="sim-controls"><label>Number of calls <select disabled={streaming} value={streamGoal} onChange={e=>{setStreamGoal(Number(e.target.value));setStreamRows([]);}}>{[10,25,50].map(n=><option key={n}>{n}</option>)}</select></label><button className="primary" disabled={streaming} onClick={()=>void startStream()}>Start simulation</button><button className="secondary" disabled={!streaming} onClick={()=>{cancel.current=true;}}>Stop after current call</button></div><p className="quiet">Standard policy test cases with randomized benign event insertions. Browser-driven, sequential, finite; not a production ingestion pipeline or performance benchmark.</p><div className="numbers">{[['Attempted',streamRows.length],['Expected verdict matched',streamRows.filter(r=>r.match).length],['Mismatch / error',streamRows.filter(r=>!r.match).length]].map(([n,v])=><div key={n}><span>{n}</span><strong>{v}</strong></div>)}</div><div className="progress"><div style={{width:`${streamRows.length/streamGoal*100}%`}}/></div><p role="status" className="quiet">{streaming?'Simulation running':streamRows.length?'Simulation stopped or completed':'Ready to start'} · {streamRows.length}/{streamGoal}</p>{streamError&&<p className="error">{streamError}</p>}<div className="table-wrap"><table><thead><tr><th>Call ID</th><th>Expected</th><th>Actual</th><th>Check</th></tr></thead><tbody>{[...streamRows].reverse().map(r=><tr key={r.id}><td className="mono" title={r.id}>{shortId(r.id)}</td><td><Badge value={r.expected}/></td><td><Badge value={r.actual}/></td><td className={r.match?'good':'bad'}>{r.match?'Matched':'Mismatch / error'}</td></tr>)}</tbody></table>{!streamRows.length&&<div className="empty compact">No calls sent yet.</div>}</div></>}
- {page==='reference'&&<><div className="page-heading"><div><h1>Evaluation guide</h1><p>Verify the safety engine against examples, then supply your own traces.</p></div><a className="secondary" href="https://github.com/Yash5885/VoiceGuard" target="_blank" rel="noreferrer">Source repository ↗</a></div><div className="guide"><section><h2>01. Run the standard-policy checks</h2><p>Open any case below, run the audit, and compare the expected verdict with the returned result. Change event order or use JSON to test unseen inputs.</p><div className="table-wrap"><table><thead><tr><th>Case</th><th>Expected</th><th/></tr></thead><tbody>{scenarios.map((s,i)=><tr key={i}><td><strong>{s.title}</strong><small className="block quiet">{s.description}</small></td><td><Badge value={s.expected}/></td><td><button className="link" disabled={busy} onClick={()=>{load(i);setPage('audit');}}>Open ↗</button></td></tr>)}</tbody></table></div></section><section><h2>02. Inspect evidence and persistence</h2><p>Each verdict includes finding codes, event numbers, scope and policy version. The audit log reads actual database records. Reusing an identical call ID and input returns the stored audit; conflicting input returns HTTP 409.</p></section><section><h2>03. Understand the safety boundary</h2><p>Disclosure requires verified identity and consent. Financial actions also require unused authorization. Revocation invalidates relevant permissions. A structured credential request is prohibited. Missing or malformed evidence requires review; confirmed violations take precedence.</p><p>Transcript rules flag possible risks and cannot prove arbitrary speech safe. Model advice is optional, and the online deployment does not run a local LLM. The restricted policy disables disclosure and financial actions and is selected at server configuration, not in this UI.</p></section><section><h2>04. Reproduce the engineering evaluation</h2><p>Clone the repository and use its README commands. The repository contains automated invariant tests and recorded synthetic benchmarks. The original structured-event benchmark measured 805.33 calls/s over 100,000 calls locally; this is not a cloud or transcript throughput claim. Revised code must be retested.</p><pre>sh run-evaluation.sh{"\n"}# Windows: .\run-evaluation.cmd</pre></section></div></>}
+ {page==='reference'&&<>
+  <div className="page-heading">
+   <div><h1>Evaluation guide</h1><p>Verify the safety engine against examples, then supply your own traces.</p></div>
+   <a className="secondary" href="https://github.com/Yash5885/VoiceGuard" target="_blank" rel="noreferrer">Source repository ↗</a>
+  </div>
+  <div className="guide">
+   <section>
+    <h2>01. Run the standard-policy checks</h2>
+    <p>Open any case below, run the audit, and compare the expected verdict with the returned result. Change event order or use JSON to test unseen inputs.</p>
+    <div className="table-wrap"><table>
+     <thead><tr><th>Case</th><th>Expected</th><th/></tr></thead>
+     <tbody>{scenarios.map((s,i)=><tr key={i}><td><strong>{s.title}</strong><small className="block quiet">{s.description}</small></td><td><Badge value={s.expected}/></td><td><button className="link" disabled={busy} onClick={()=>{load(i);setPage('audit');}}>Open ↗</button></td></tr>)}</tbody>
+    </table></div>
+   </section>
+   <section>
+    <h2>02. Inspect evidence and persistence</h2>
+    <p>Each verdict includes finding codes, event numbers, scope and policy version. The audit log reads stored results. Reuse the same call ID to retry identical input. Changed input under that call ID returns HTTP 409.</p>
+   </section>
+   <section>
+    <h2>03. Understand the safety boundary</h2>
+    <p>Disclosure requires verified identity and consent. Financial actions also require unused authorization. Revocation invalidates relevant permissions. A structured credential request is prohibited. Missing or malformed evidence requires review unless a violation is already confirmed.</p>
+    <p>Transcript rules flag possible risks for review. The local evaluation runs with optional model advice disabled. The restricted policy disables disclosure and financial actions and is selected in the server configuration.</p>
+   </section>
+   <section>
+    <h2>04. Reproduce the engineering evaluation</h2>
+    <p>Use the launcher to run the sample evaluation locally. The README also provides commands for the full invariant suite and synthetic benchmarks.</p>
+    <pre>sh run-evaluation.sh{"\n"}# Windows: .\run-evaluation.cmd</pre>
+    <p><a href="https://github.com/Yash5885/VoiceGuard#measured-results" target="_blank" rel="noreferrer">Benchmark results and methodology ↗</a></p>
+   </section>
+  </div>
+ </>}
  </div></main></div>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

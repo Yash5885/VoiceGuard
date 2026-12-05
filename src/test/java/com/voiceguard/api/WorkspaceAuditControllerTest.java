@@ -45,6 +45,9 @@ class WorkspaceAuditControllerTest {
             assertEquals(2,selected.path("counts").path("total").asInt());
             assertEquals(1,selected.path("rows").size());
             assertEquals(two,selected.path("rows").get(0).path("callId").asText());
-        } finally { jdbc.update("DELETE FROM audit_records WHERE call_id IN (?,?,?)",one,two,other); }
+        } finally {
+            jdbc.update("DELETE FROM audit_records WHERE call_id IN (?,?,?)", one, two, other);
+            jdbc.update("DELETE FROM call_id_reservations WHERE call_id IN (?,?,?)", one, two, other);
+        }
     }
 }

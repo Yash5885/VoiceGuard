@@ -1,10 +1,13 @@
 package com.voiceguard.service;
 
 import com.voiceguard.domain.CallEvent;
+import com.voiceguard.persistence.AuditRepository;
+import com.voiceguard.persistence.AuditRepository.Reservation;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
@@ -22,17 +25,20 @@ public class IngestionService {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final AuditService auditService;
+    private final AuditRepository repository;
     private final TransactionTemplate tx;
 
     public record Job(String callId, String state, int attempts, String errorCode) { }
     private record Pending(String callId, String events, int attempts) { }
 
     public IngestionService(JdbcTemplate jdbc, ObjectMapper json, AuditService auditService,
-                            PlatformTransactionManager manager) {
+                            AuditRepository repository, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
         this.json = json;
         this.auditService = auditService;
+        this.repository = repository;
         this.tx = new TransactionTemplate(manager);
+        this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
     public Job submit(String callId, List<CallEvent> events) {
@@ -40,17 +46,16 @@ public class IngestionService {
         return tx.execute(status -> {
             // Serialize admissions across replicas so the pending cap cannot race.
             jdbc.execute("SELECT pg_advisory_xact_lock(58145103017)");
+            // Preserve retries and status for any legacy job that lost its ID before reservations existed.
             var hashes = jdbc.query("SELECT request_hash FROM ingestion_jobs WHERE call_id = ?",
                     (rs, n) -> rs.getString(1), callId);
             if (!hashes.isEmpty()) {
-                if (!hashes.getFirst().equals(hash)) throw conflict();
+                if (!hashes.getFirst().equals(hash)) throw AuditService.callIdConflict();
                 return get(callId);
             }
-            // Existing synchronous results are also immutable. An identical result can be
-            // queued and will be resolved idempotently by the worker.
-            var existing = jdbc.query("SELECT request_hash FROM audit_records WHERE call_id = ?",
-                    (rs, n) -> rs.getString(1), callId);
-            if (!existing.isEmpty() && !existing.getFirst().equals(hash)) throw conflict();
+            if (repository.reserveCallId(callId, hash) == Reservation.CONFLICT) {
+                throw AuditService.callIdConflict();
+            }
             Long pending = jdbc.queryForObject("SELECT count(*) FROM ingestion_jobs WHERE state='PENDING'", Long.class);
             if (pending != null && pending >= MAX_PENDING) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Ingestion queue full; retry later");
@@ -106,9 +111,5 @@ public class IngestionService {
                 1 << Math.min(job.attempts(), 4), job.callId(),job.attempts());
             return true;
         }
-    }
-
-    private static ResponseStatusException conflict() {
-        return new ResponseStatusException(HttpStatus.CONFLICT,"Call ID already used with different input");
     }
 }

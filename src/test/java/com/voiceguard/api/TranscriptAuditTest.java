@@ -16,7 +16,10 @@ class TranscriptAuditTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
     private final String id = "transcript-test-" + UUID.randomUUID();
-    @AfterEach void cleanup() { jdbc.update("DELETE FROM audit_records WHERE call_id=?", id); }
+    @AfterEach void cleanup() {
+        jdbc.update("DELETE FROM audit_records WHERE call_id=?", id);
+        jdbc.update("DELETE FROM call_id_reservations WHERE call_id=?", id);
+    }
     private String body(String text) {
         return """
             {"callId":"%s","events":[{"sequence":1,"type":"CALL_STARTED"},

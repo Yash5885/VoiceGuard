@@ -25,6 +25,7 @@ class BatchAuditControllerTest {
 
     @AfterEach void cleanup() {
         jdbc.update("DELETE FROM audit_records WHERE call_id LIKE ?", prefix + "%");
+        jdbc.update("DELETE FROM call_id_reservations WHERE call_id LIKE ?", prefix + "%");
     }
 
     private String call(String suffix, String event) {

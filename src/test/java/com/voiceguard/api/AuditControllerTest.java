@@ -26,6 +26,7 @@ class AuditControllerTest {
 
     @AfterEach void cleanup() {
         jdbc.update("DELETE FROM audit_records WHERE call_id=?", id);
+        jdbc.update("DELETE FROM call_id_reservations WHERE call_id=?", id);
     }
 
     private HttpResponse<String> submit(String json) throws Exception {

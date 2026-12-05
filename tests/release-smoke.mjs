@@ -76,6 +76,7 @@ const accepted = await fetch(root+'/api/v1/ingestion', {method:'POST', headers:{
 assert.equal(accepted.status,202);
 const acceptedBody=await accepted.json();
 assert.equal(acceptedBody.state,'PENDING');
+await request(base,{...safe,callId:queued.callId},409);
 let job;
 for(let i=0;i<60;i++) {
   job=await request('/api/v1/ingestion/'+queued.callId);
